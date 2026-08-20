@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#f7f1df" />
+<title>きょうのお天気</title>
+<style>
+  :root{
+    --ink:#3b3024;
+    --muted:#766957;
+    --paper:#f7f1df;
+    --panel:#fffaf0;
+    --line:#d9cbb1;
+    --sun:#ffd45a;
+    --sky:#9ed9f4;
+    --rain:#7cb7d8;
+    --danger:#e97d64;
+    --safe:#48a97c;
+    --shadow:0 4px 0 rgba(76,56,30,.12);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    color:var(--ink);
+    background:
+      radial-gradient(circle at 20% 10%, rgba(255,255,255,.75) 0 2px, transparent 3px),
+      radial-gradient(circle at 80% 25%, rgba(255,255,255,.55) 0 2px, transparent 3px),
+      var(--paper);
+    font-family:"Yu Gothic", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+    min-height:100vh;
+  }
+  .app{max-width:470px;margin:0 auto;padding:14px 14px 28px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin:2px 4px 12px}
+  .title{font-size:22px;font-weight:900;letter-spacing:.04em}
+  .date{font-size:13px;color:var(--muted);font-weight:700}
+
+  .hero{
+    border:3px solid var(--ink); border-radius:24px; background:linear-gradient(#fffdf7,#fff5da);
+    box-shadow:var(--shadow); padding:18px 16px 15px; position:relative; overflow:hidden;
+  }
+  .hero::after{content:"";position:absolute;right:-30px;top:-34px;width:130px;height:130px;background:rgba(255,212,90,.28);border-radius:50%}
+  .place{font-size:18px;font-weight:900;position:relative;z-index:1}
+  .place small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+  .city-select{
+    font-family:inherit;font-size:18px;font-weight:900;color:var(--ink);
+    background:transparent;border:none;padding:2px 22px 2px 0;margin:0;
+    -webkit-appearance:none;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%233b3024' d='M7 10l5 5 5-5z'/></svg>");
+    background-repeat:no-repeat;background-position:right center;background-size:20px;
+  }
+  .city-select:focus{outline:2px solid var(--ink);border-radius:6px}
+  .main-weather{display:flex;align-items:center;justify-content:center;gap:18px;margin:4px 0 2px;position:relative;z-index:1}
+  .weather-icon{font-size:80px;line-height:1}
+  .temp{font-size:72px;font-weight:1000;letter-spacing:-.06em;line-height:.95}
+  .temp span{font-size:26px;vertical-align:top;margin-left:2px}
+  .condition{text-align:center;font-size:23px;font-weight:1000;margin-top:2px;position:relative;z-index:1}
+  .feels{text-align:center;font-size:13px;color:var(--muted);font-weight:700;position:relative;z-index:1}
+
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px;position:relative;z-index:1}
+  .stat{background:rgba(255,255,255,.76);border:2px solid var(--line);border-radius:15px;padding:10px 7px;text-align:center}
+  .stat .emoji{font-size:23px}.stat .label{font-size:11px;color:var(--muted);font-weight:700}.stat .value{font-size:16px;font-weight:1000;margin-top:2px}
+
+  .section{margin-top:16px}
+  .section-title{font-size:18px;font-weight:1000;margin:0 4px 8px;display:flex;align-items:center;gap:7px}
+
+  .hour-strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+  .hour-strip::-webkit-scrollbar{display:none}
+  .hour{min-width:72px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:9px 7px;text-align:center;box-shadow:0 2px 0 rgba(76,56,30,.07)}
+  .hour.now{border:3px solid var(--ink);padding:8px 6px;background:#fff4c6}
+  .hour .h{font-size:12px;color:var(--muted);font-weight:800}.hour .i{font-size:31px;margin:3px 0}.hour .t{font-size:18px;font-weight:1000}.hour .r{font-size:11px;color:#4c89af;font-weight:800;margin-top:2px}
+
+  .week{display:grid;gap:8px}
+  .day{display:grid;grid-template-columns:56px 46px 1fr 82px;align-items:center;gap:7px;background:var(--panel);border:2px solid var(--line);border-radius:15px;padding:9px 10px}
+  .dow{font-weight:1000}.daydate{font-size:11px;color:var(--muted);font-weight:800}.dayicon{font-size:31px;text-align:center}.dayname{display:flex;gap:8px;align-items:baseline;min-width:0}.dayname b{font-size:14px}.dayname .desc{font-size:12px;color:var(--muted);font-weight:800}.high{font-size:18px;font-weight:1000;text-align:right}.low{font-size:13px;color:#5883a0;font-weight:900;margin-left:4px}
+
+  /* 台風情報 */
+  .typhoon{
+    border-radius:20px;
+    padding:14px 15px;
+    box-shadow:var(--shadow);
+  }
+
+  .typhoon.safe{
+    background:#f0faf4;
+    border:3px solid var(--safe);
+  }
+
+  .typhoon.warning{
+    background:#fff7ed;
+    border:3px solid var(--danger);
+  }
+
+  .typhoon-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+  }
+
+  .typhoon-title{
+    font-size:17px;
+    font-weight:1000;
+  }
+
+  .badge{
+    color:white;
+    border-radius:999px;
+    padding:4px 9px;
+    font-size:11px;
+    font-weight:900;
+    white-space:nowrap;
+  }
+
+  .badge.safe{background:var(--safe)}
+  .badge.warning{background:var(--danger)}
+
+  .typhoon-desc{
+    margin:8px 0 0;
+    font-weight:800;
+    font-size:13px;
+    line-height:1.55;
+  }
+
+  .typhoon-updated{
+    margin-top:9px;
+    font-size:11px;
+    color:var(--muted);
+    font-weight:700;
+  }
+
+  .typhoon-link{
+    display:inline-block;
+    margin-top:8px;
+    font-size:12px;
+    color:#316d9e;
+    font-weight:900;
+    text-decoration:underline;
+  }
+
+  .updated{text-align:center;font-size:11px;color:var(--muted);margin-top:14px;font-weight:700}
+
+  @media (min-width:700px){
+    body{background:#ddd}
+    .app{
+      margin-top:20px;
+      margin-bottom:20px;
+      background:var(--paper);
+      border-radius:28px;
+      box-shadow:0 10px 30px rgba(0,0,0,.12)
+    }
+  }
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="title">☀️ きょうのお天気</div>
+    <div class="date" id="date">読み込み中…</div>
+  </div>
+
+  <section class="hero">
+    <div class="place">
+      <select id="city-select" class="city-select"></select>
+      <small>気象庁モデル (JMA) 予報</small>
+    </div>
+
+    <div class="main-weather">
+      <div class="weather-icon" id="current-icon">⏳</div>
+      <div class="temp" id="current-temp">--<span>℃</span></div>
+    </div>
+
+    <div class="condition" id="current-condition">天気を読み込んでいます…</div>
+    <div class="feels" id="current-feels">体感 --℃</div>
+
+    <div class="summary">
+      <div class="stat">
+        <div class="emoji">🌡️</div>
+        <div class="label">最高 / 最低</div>
+        <div class="value" id="today-maxmin">-- / --℃</div>
+      </div>
+
+      <div class="stat">
+        <div class="emoji">☔</div>
+        <div class="label">1時間降水量</div>
+        <div class="value" id="current-rain">-- mm</div>
+      </div>
+
+      <div class="stat">
+        <div class="emoji">💨</div>
+        <div class="label">風速</div>
+        <div class="value" id="current-wind">-- km/h</div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="section">
+    <h2 class="section-title">🕐 これからの天気</h2>
+
+    <div class="hour-strip" id="hour-strip">
+      <div class="hour">
+        <div class="h">読み込み中…</div>
+        <div class="i">⏳</div>
+        <div class="t">--°</div>
+        <div class="r">☂ -- mm</div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="section">
+    <h2 class="section-title">📅 週間天気</h2>
+
+    <div class="week" id="week">
+      <div class="day">
+        <div class="dow">--</div>
+        <div class="dayicon">⏳</div>
+        <div class="dayname">
+          <b>読み込み中…</b>
+          <span class="desc">--</span>
+        </div>
+        <div class="high">--° <span class="low">--°</span></div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ============================= -->
+  <!-- 台風情報                     -->
+  <!-- ============================= -->
+
+  <section class="section">
+    <h2 class="section-title">🌀 台風情報</h2>
+
+    <div class="typhoon safe" id="typhoon-box">
+
+      <div class="typhoon-head">
+        <div class="typhoon-title" id="typhoon-title">
+          台風情報を確認しています…
+        </div>
+
+        <div class="badge safe" id="typhoon-badge">
+          確認中
+        </div>
+      </div>
+
+      <p class="typhoon-desc" id="typhoon-desc">
+        気象庁の発表を確認しています…
+      </p>
+
+      <div class="typhoon-updated" id="typhoon-updated">
+        ---
+      </div>
+
+      <a
+        href="https://www.jma.go.jp/bosai/typhoon/"
+        target="_blank"
+        rel="noopener"
+        class="typhoon-link"
+      >
+        気象庁 台風情報を見る ↗
+      </a>
+
+    </div>
+  </section>
+
+
+  <div class="updated" id="updated">
+    天気データを取得しています…
+  </div>
+
+</div>
+
+
+<script>
+
+// ============================================================
+// 天気
+// ============================================================
+
+// ============================================================
+// 都市リスト（都道府県庁所在地など主要都市）
+// ============================================================
+
+const CITIES = [
+  {id:'sapporo',   pref:'北海道',   name:'札幌市',   lat:43.0642, lon:141.3469},
+  {id:'aomori',    pref:'青森県',   name:'青森市',   lat:40.8244, lon:140.7400},
+  {id:'morioka',   pref:'岩手県',   name:'盛岡市',   lat:39.7036, lon:141.1527},
+  {id:'sendai',    pref:'宮城県',   name:'仙台市',   lat:38.2682, lon:140.8694},
+  {id:'akita',     pref:'秋田県',   name:'秋田市',   lat:39.7186, lon:140.1024},
+  {id:'yamagata',  pref:'山形県',   name:'山形市',   lat:38.2404, lon:140.3633},
+  {id:'fukushima', pref:'福島県',   name:'福島市',   lat:37.7503, lon:140.4676},
+  {id:'mito',      pref:'茨城県',   name:'水戸市',   lat:36.3418, lon:140.4468},
+  {id:'utsunomiya',pref:'栃木県',   name:'宇都宮市', lat:36.5658, lon:139.8836},
+  {id:'maebashi',  pref:'群馬県',   name:'前橋市',   lat:36.3907, lon:139.0604},
+  {id:'saitama',   pref:'埼玉県',   name:'さいたま市', lat:35.8617, lon:139.6455},
+  {id:'chiba',     pref:'千葉県',   name:'千葉市',   lat:35.6073, lon:140.1063},
+  {id:'tokyo',     pref:'東京都',   name:'東京',     lat:35.6895, lon:139.6917},
+  {id:'yokohama',  pref:'神奈川県', name:'横浜市',   lat:35.4437, lon:139.6380},
+  {id:'niigata',   pref:'新潟県',   name:'新潟市',   lat:37.9026, lon:139.0232},
+  {id:'toyama',    pref:'富山県',   name:'富山市',   lat:36.6953, lon:137.2113},
+  {id:'kanazawa',  pref:'石川県',   name:'金沢市',   lat:36.5613, lon:136.6562},
+  {id:'fukui',     pref:'福井県',   name:'福井市',   lat:36.0652, lon:136.2216},
+  {id:'kofu',      pref:'山梨県',   name:'甲府市',   lat:35.6642, lon:138.5684},
+  {id:'nagano',    pref:'長野県',   name:'長野市',   lat:36.6513, lon:138.1810},
+  {id:'gifu',      pref:'岐阜県',   name:'岐阜市',   lat:35.3912, lon:136.7223},
+  {id:'shizuoka',  pref:'静岡県',   name:'静岡市',   lat:34.9769, lon:138.3831},
+  {id:'nagoya',    pref:'愛知県',   name:'名古屋市', lat:35.1815, lon:136.9066},
+  {id:'tsu',       pref:'三重県',   name:'津市',     lat:34.7303, lon:136.5086},
+  {id:'otsu',      pref:'滋賀県',   name:'大津市',   lat:35.0045, lon:135.8686},
+  {id:'kyoto',     pref:'京都府',   name:'京都市',   lat:35.0116, lon:135.7681},
+  {id:'osaka',     pref:'大阪府',   name:'大阪市',   lat:34.6937, lon:135.5023},
+  {id:'kobe',      pref:'兵庫県',   name:'神戸市',   lat:34.6901, lon:135.1955},
+  {id:'nara',      pref:'奈良県',   name:'奈良市',   lat:34.6851, lon:135.8048},
+  {id:'wakayama',  pref:'和歌山県', name:'和歌山市', lat:34.2261, lon:135.1675},
+  {id:'tottori',   pref:'鳥取県',   name:'鳥取市',   lat:35.5011, lon:134.2351},
+  {id:'matsue',    pref:'島根県',   name:'松江市',   lat:35.4723, lon:133.0505},
+  {id:'okayama',   pref:'岡山県',   name:'岡山市',   lat:34.6551, lon:133.9195},
+  {id:'hiroshima', pref:'広島県',   name:'広島市',   lat:34.3853, lon:132.4553},
+  {id:'yamaguchi', pref:'山口県',   name:'山口市',   lat:34.1859, lon:131.4706},
+  {id:'tokushima', pref:'徳島県',   name:'徳島市',   lat:34.0658, lon:134.5593},
+  {id:'takamatsu', pref:'香川県',   name:'高松市',   lat:34.3401, lon:134.0434},
+  {id:'matsuyama', pref:'愛媛県',   name:'松山市',   lat:33.8392, lon:132.7657},
+  {id:'kochi',     pref:'高知県',   name:'高知市',   lat:33.5597, lon:133.5311},
+  {id:'fukuoka',   pref:'福岡県',   name:'福岡市',   lat:33.5904, lon:130.4017},
+  {id:'saga',      pref:'佐賀県',   name:'佐賀市',   lat:33.2494, lon:130.2988},
+  {id:'nagasaki',  pref:'長崎県',   name:'長崎市',   lat:32.7448, lon:129.8737},
+  {id:'kumamoto',  pref:'熊本県',   name:'熊本市',   lat:32.7898, lon:130.7417},
+  {id:'oita',      pref:'大分県',   name:'大分市',   lat:33.2381, lon:131.6126},
+  {id:'miyazaki',  pref:'宮崎県',   name:'宮崎市',   lat:31.9111, lon:131.4239},
+  {id:'kagoshima', pref:'鹿児島県', name:'鹿児島市', lat:31.5602, lon:130.5581},
+  {id:'naha',      pref:'沖縄県',   name:'那覇市',   lat:26.2124, lon:127.6809},
+];
+
+const CITY_STORAGE_KEY = 'weather_app_city_v1';
+
+function getUrlCity(){
+  const p = new URLSearchParams(location.search).get('city');
+  return p ? CITIES.find(c => c.id === p) : null;
+}
+
+function getSavedCity(){
+  try{
+    const id = localStorage.getItem(CITY_STORAGE_KEY);
+    return id ? CITIES.find(c => c.id === id) : null;
+  }catch(err){
+    return null;
+  }
+}
+
+function saveCity(id){
+  try{
+    localStorage.setItem(CITY_STORAGE_KEY, id);
+  }catch(err){
+    console.warn('[都市] 保存失敗', err);
+  }
+}
+
+let currentCity =
+  getUrlCity() || getSavedCity() || CITIES.find(c => c.id === 'tokyo');
+
+function initCitySelect(){
+  const sel = document.querySelector('#city-select');
+
+  sel.innerHTML = CITIES.map(c =>
+    `<option value="${c.id}">${esc(c.pref)} ${esc(c.name)}</option>`
+  ).join('');
+
+  sel.value = currentCity.id;
+
+  sel.addEventListener('change', () => {
+    currentCity = CITIES.find(c => c.id === sel.value) || currentCity;
+    saveCity(currentCity.id);
+    document.querySelector('#current-condition').textContent =
+      '天気を読み込んでいます…';
+    loadWeather();
+  });
+}
+
+// Open-Meteo JMA
+function buildApiUrl(){
+  return (
+    `https://api.open-meteo.com/v1/jma` +
+    `?latitude=${currentCity.lat}` +
+    `&longitude=${currentCity.lon}` +
+    `&timezone=Asia%2FTokyo` +
+    `&forecast_days=7` +
+    `&current=temperature_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m,surface_pressure` +
+    `&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,surface_pressure` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max`
+  );
+}
+
+const weatherMap = {
+  0:['☀️','快晴'],
+  1:['🌤️','晴れ'],
+  2:['⛅','晴れ時々くもり'],
+  3:['☁️','くもり'],
+  45:['🌫️','霧'],
+  48:['🌫️','霧'],
+  51:['🌦️','弱い霧雨'],
+  53:['🌦️','霧雨'],
+  55:['🌧️','強い霧雨'],
+  56:['🌧️','凍る霧雨'],
+  57:['🌧️','凍る強い霧雨'],
+  61:['🌧️','小雨'],
+  63:['🌧️','雨'],
+  65:['🌧️','強い雨'],
+  66:['🌧️','凍る雨'],
+  67:['🌧️','強い凍る雨'],
+  71:['❄️','小雪'],
+  73:['❄️','雪'],
+  75:['❄️','大雪'],
+  77:['❄️','雪あられ'],
+  80:['🌦️','にわか雨'],
+  81:['🌧️','強いにわか雨'],
+  82:['⛈️','激しいにわか雨'],
+  85:['🌨️','にわか雪'],
+  86:['🌨️','激しいにわか雪'],
+  95:['⛈️','雷雨'],
+  96:['⛈️','雷雨・ひょう'],
+  99:['⛈️','激しい雷雨・ひょう']
+};
+
+function weather(code){
+  return weatherMap[code] || ['🌤️','くもり'];
+}
+
+function esc(v){
+  return String(v).replace(
+    /[&<>"']/g,
+    m => ({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      '"':'&quot;',
+      "'":'&#39;'
+    }[m])
+  );
+}
+
+function fmtHour(iso){
+  return new Date(iso).toLocaleTimeString(
+    'ja-JP',
+    {hour:'2-digit',hour12:false}
+  );
+}
+
+function fmtDate(iso){
+  return new Date(
+    iso+'T00:00:00+09:00'
+  ).toLocaleDateString(
+    'ja-JP',
+    {month:'numeric',day:'numeric',weekday:'short'}
+  );
+}
+
+
+async function loadWeather(){
+
+  try{
+
+    const res = await fetch(buildApiUrl(), {
+      cache:'no-store'
+    });
+
+    if(!res.ok){
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const d = await res.json();
+
+    const c = d.current;
+    const h = d.hourly;
+    const day = d.daily;
+
+    const [ico, desc] = weather(c.weather_code);
+
+    document.querySelector('#date').textContent =
+      fmtDate(String(c.time).slice(0,10));
+
+    document.querySelector('#current-icon').textContent = ico;
+
+    document.querySelector('#current-temp').innerHTML =
+      `${Math.round(c.temperature_2m)}<span>℃</span>`;
+
+    document.querySelector('#current-condition').textContent =
+      desc;
+
+    document.querySelector('#current-feels').textContent =
+      `体感 ${Math.round(c.apparent_temperature)}℃`;
+
+    document.querySelector('#today-maxmin').textContent =
+      `${Math.round(day.temperature_2m_max[0])} / ${Math.round(day.temperature_2m_min[0])}℃`;
+
+    document.querySelector('#current-rain').textContent =
+      `${Number(c.precipitation ?? 0).toFixed(1)} mm`;
+
+    document.querySelector('#current-wind').textContent =
+      `${Math.round(c.wind_speed_10m)} km/h`;
+
+
+    // 1時間ごとの天気
+
+    const now = new Date();
+
+    let first = h.time.findIndex(
+      t => new Date(t) >= new Date(now.getTime() - 30 * 60 * 1000)
+    );
+
+    if(first < 0) first = 0;
+
+    const end = Math.min(first + 18, h.time.length);
+
+    document.querySelector('#hour-strip').innerHTML =
+      h.time.slice(first, end).map((t, i) => {
+
+        const idx = first + i;
+
+        const [ei] =
+          weather(h.weather_code[idx]);
+
+        const label =
+          i === 0 ? 'いま' : fmtHour(t);
+
+        const rain =
+          Number(h.precipitation?.[idx] ?? 0).toFixed(1);
+
+        return `
+          <div class="hour ${i===0?'now':''}">
+            <div class="h">${label}</div>
+            <div class="i">${ei}</div>
+            <div class="t">${Math.round(h.temperature_2m[idx])}°</div>
+            <div class="r">☂ ${rain} mm</div>
+          </div>
+        `;
+
+      }).join('');
+
+
+    // 週間天気
+
+    document.querySelector('#week').innerHTML =
+      day.time.map((t, i) => {
+
+        const [ei, ed] =
+          weather(day.weather_code[i]);
+
+        const rain =
+          Number(day.precipitation_sum?.[i] ?? 0).toFixed(1);
+
+        const note =
+          rain > 0 ? `雨 ${rain}mm` : '雨なし';
+
+        const dObj =
+          new Date(t + 'T00:00:00+09:00');
+
+        return `
+          <div class="day">
+
+            <div>
+              <div class="dow">
+                ${dObj.toLocaleDateString(
+                  'ja-JP',
+                  {weekday:'short'}
+                )}
+              </div>
+
+              <div class="daydate">
+                ${dObj.toLocaleDateString(
+                  'ja-JP',
+                  {month:'numeric',day:'numeric'}
+                )}
+              </div>
+            </div>
+
+            <div class="dayicon">${ei}</div>
+
+            <div class="dayname">
+              <b>${esc(ed)}</b>
+              <span class="desc">${esc(note)}</span>
+            </div>
+
+            <div class="high">
+              ${Math.round(day.temperature_2m_max[i])}°
+              <span class="low">
+                ${Math.round(day.temperature_2m_min[i])}°
+              </span>
+            </div>
+
+          </div>
+        `;
+
+      }).join('');
+
+
+    const updated =
+      new Date().toLocaleString(
+        'ja-JP',
+        {
+          month:'numeric',
+          day:'numeric',
+          hour:'2-digit',
+          minute:'2-digit'
+        }
+      );
+
+    document.querySelector('#updated').textContent =
+      `最終更新：${updated} ・ Open-Meteo / 気象庁 (JMA) モデル`;
+
+  }catch(err){
+
+    console.error(err);
+
+    document.querySelector('#current-condition').textContent =
+      '天気を取得できませんでした';
+
+    document.querySelector('#updated').textContent =
+      '通信エラー。インターネット接続を確認してください。';
+  }
+}
+
+
+// ============================================================
+// 台風
+// ============================================================
+
+// 気象庁の台風対象データ
+const TYPHOON_API =
+  'https://www.jma.go.jp/bosai/typhoon/data/targetTc.json';
+
+// 8時間
+const TYPHOON_CACHE_MS =
+  8 * 60 * 60 * 1000;
+
+const TYPHOON_CACHE_KEY =
+  'weather_app_typhoon_cache_v1';
+
+
+async function loadTyphoon(){
+
+  const box =
+    document.querySelector('#typhoon-box');
+
+  const title =
+    document.querySelector('#typhoon-title');
+
+  const badge =
+    document.querySelector('#typhoon-badge');
+
+  const desc =
+    document.querySelector('#typhoon-desc');
+
+  const updated =
+    document.querySelector('#typhoon-updated');
+
+
+  // ----------------------------------------------------------
+  // まずローカルキャッシュを見る
+  // ----------------------------------------------------------
+
+  try{
+
+    const saved =
+      localStorage.getItem(TYPHOON_CACHE_KEY);
+
+    if(saved){
+
+      const cache =
+        JSON.parse(saved);
+
+      const age =
+        Date.now() - cache.checkedAt;
+
+      if(
+        Number.isFinite(age) &&
+        age >= 0 &&
+        age < TYPHOON_CACHE_MS
+      ){
+
+        console.log(
+          '[台風] キャッシュ使用'
+        );
+
+        renderTyphoon(
+          cache.data,
+          new Date(cache.checkedAt),
+          true
+        );
+
+        return;
+      }
+    }
+
+  }catch(err){
+
+    console.warn(
+      '[台風] キャッシュ読み込み失敗',
+      err
+    );
+
+  }
+
+
+  // ----------------------------------------------------------
+  // キャッシュが古い → 気象庁へ取得
+  // ----------------------------------------------------------
+
+  try{
+
+    console.log(
+      '[台風] 気象庁から取得'
+    );
+
+    const res =
+      await fetch(
+        TYPHOON_API,
+        {
+          cache:'no-store'
+        }
+      );
+
+    if(!res.ok){
+
+      throw new Error(
+        `HTTP ${res.status}`
+      );
+
+    }
+
+    const data =
+      await res.json();
+
+
+    // --------------------------------------------------------
+    // 保存
+    // --------------------------------------------------------
+
+    try{
+
+      localStorage.setItem(
+        TYPHOON_CACHE_KEY,
+        JSON.stringify({
+          checkedAt:Date.now(),
+          data:data
+        })
+      );
+
+    }catch(err){
+
+      console.warn(
+        '[台風] キャッシュ保存失敗',
+        err
+      );
+
+    }
+
+
+    renderTyphoon(
+      data,
+      new Date(),
+      false
+    );
+
+
+  }catch(err){
+
+    console.error(
+      '[台風] 取得失敗',
+      err
+    );
+
+    title.textContent =
+      '台風情報を取得できませんでした';
+
+    badge.className =
+      'badge warning';
+
+    badge.textContent =
+      '取得失敗';
+
+    desc.textContent =
+      '気象庁の台風情報を確認できません。下の公式ページをご確認ください。';
+
+    updated.textContent =
+      '取得エラー';
+
+  }
+
+}
+
+
+// ============================================================
+// 台風表示
+// ============================================================
+
+function renderTyphoon(
+  data,
+  checkedAt,
+  fromCache
+){
+
+  const box =
+    document.querySelector('#typhoon-box');
+
+  const title =
+    document.querySelector('#typhoon-title');
+
+  const badge =
+    document.querySelector('#typhoon-badge');
+
+  const desc =
+    document.querySelector('#typhoon-desc');
+
+  const updated =
+    document.querySelector('#typhoon-updated');
+
+
+  // ----------------------------------------------------------
+  // 台風なし
+  // ----------------------------------------------------------
+
+  if(
+    !Array.isArray(data) ||
+    data.length === 0
+  ){
+
+    box.className =
+      'typhoon safe';
+
+    badge.className =
+      'badge safe';
+
+    badge.textContent =
+      '発表なし';
+
+    title.textContent =
+      '現在、台風は発表されていません';
+
+    desc.textContent =
+      '気象庁の台風情報に、現在発表されている台風はありません。';
+
+  }
+
+  // ----------------------------------------------------------
+  // 台風あり
+  // ----------------------------------------------------------
+
+  else{
+
+    box.className =
+      'typhoon warning';
+
+    badge.className =
+      'badge warning';
+
+    badge.textContent =
+      '台風発表中';
+
+
+    const numbers =
+      data
+        .map(item => {
+
+          const raw =
+            String(item?.typhoonNumber ?? '');
+
+          // 2618 → 18
+          if(/^\d{4}$/.test(raw)){
+            return raw.slice(2);
+          }
+
+          return raw;
+
+        })
+        .filter(Boolean);
+
+
+    const text =
+      numbers.length > 0
+        ? numbers
+            .map(no => `第${no}号`)
+            .join('、')
+        : '台風';
+
+
+    title.textContent =
+      `🌀 ${text}が発表されています`;
+
+    desc.textContent =
+      '気象庁から台風が発表されています。詳しい進路・警報などは公式情報をご確認ください。';
+
+  }
+
+
+  const source =
+    fromCache
+      ? '保存済み情報'
+      : '気象庁から取得';
+
+  updated.textContent =
+    `確認：${checkedAt.toLocaleString(
+      'ja-JP',
+      {
+        month:'numeric',
+        day:'numeric',
+        hour:'2-digit',
+        minute:'2-digit'
+      }
+    )} ・ ${source}（8時間キャッシュ）`;
+
+}
+
+
+// ============================================================
+// 起動
+// ============================================================
+
+initCitySelect();
+loadWeather();
+loadTyphoon();
+
+// 天気だけ10分ごとに更新
+setInterval(
+  loadWeather,
+  10 * 60 * 1000
+);
+
+</script>
+</body>
+</html>
